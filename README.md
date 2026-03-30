@@ -89,6 +89,36 @@ npx webspatial-builder run --base=<XR_DEV_SERVER>
 
 If the builder is already installed through this project's dependencies, the package is patched automatically on `npm install` to work around a current install-path issue in `@webspatial/builder`.
 
+## Run on Vision Pro Device
+
+Do not use `localhost` or `127.0.0.1` as the packaged app base URL on a physical device.
+
+Why:
+
+- on-device, `127.0.0.1` points back to the Vision Pro itself, not your Mac
+- the app shell then fails its first page load with `NSURLErrorDomain -1004` (`cannotConnectToHost`)
+
+Use one of these flows instead:
+
+1. Bundle the built site into the app for device install or distribution:
+
+```bash
+npm run build:avp
+npx webspatial-builder build --base=. --teamId=<TEAM_ID> --bundle-id=<BUNDLE_ID> --version=<VERSION>
+```
+
+With `--base=.`, the builder rewrites `start_url: "/"` to the bundled `static-web/index.html` path instead of an external dev server URL.
+
+2. If you intentionally want a network-backed app shell, regenerate it so the resolved `rootURL` points to a reachable LAN or HTTPS host, not `127.0.0.1` or `localhost`.
+
+If you only want an Xcode-openable project without configuring signing in the CLI, run:
+
+```bash
+npm run prepare:xcode
+```
+
+This generates an unsigned project copy at `build/visionos-xcode/web-spatial.xcodeproj`. Open it in Xcode and configure signing there.
+
 ## Project Structure
 
 ```text

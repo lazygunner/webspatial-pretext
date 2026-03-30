@@ -48,6 +48,52 @@ npm run dev:avp
 npx webspatial-builder run --base=<XR_DEV_SERVER>
 ```
 
+This simulator flow can use `http://localhost:5175/...` or `http://127.0.0.1:5175/...` because the app shell and the dev server are both running on the same Mac.
+
+## Packaging for Vision Pro Device
+
+Do not reuse the simulator loopback URL on a real device.
+
+If the startup log shows a line like:
+
+```text
+WebSpatial App Started -------- rootURL: http://127.0.0.1:5175/
+```
+
+the packaged app will try to connect back to the Vision Pro itself and the first load will fail with `NSURLErrorDomain -1004`.
+
+Use one of these options instead:
+
+### Option A: Bundle the site into the app
+
+1. Build the AVP assets:
+
+```bash
+npm run build:avp
+```
+
+2. Build the packaged app using the local bundle path:
+
+```bash
+npx webspatial-builder build --base=. --teamId=<TEAM_ID> --bundle-id=<BUNDLE_ID> --version=<VERSION>
+```
+
+For this project, `--base=.` rewrites the manifest `start_url` from `/` to `static-web/index.html`, which avoids any runtime dependency on a dev server.
+
+If you do not want to provide `teamId` on the CLI and only need an Xcode-openable project, run:
+
+```bash
+npm run prepare:xcode
+```
+
+That command builds the AVP web assets, generates the Vision Pro shell project, and copies an unsigned project to `build/visionos-xcode/`.
+
+### Option B: Use a reachable network host
+
+If you intentionally want the packaged app shell to load from the network, regenerate it so the resolved `rootURL` points to a reachable LAN or HTTPS host instead of `127.0.0.1` or `localhost`.
+
+The app's `Info.plist` already allows non-HTTPS loads, but loopback still fails on-device because it resolves to the Vision Pro itself.
+
 ## Builder Patch Note
 
 This project applies an automatic postinstall patch to `@webspatial/builder`.
