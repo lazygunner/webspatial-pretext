@@ -1,0 +1,43 @@
+{
+  "name": "webspatial-pretext",
+  "version": "0.1.0",
+  "private": false,
+  "description": "Text-first Vision Pro reading app scaffold built with WebSpatial and Pretext.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/your-org/webspatial-pretext.git"
+  },
+  "engines": {
+    "node": ">=20.10.0"
+  },
+  "scripts": {
+    "postinstall": "node scripts/patch-webspatial-builder.mjs",
+    "dev": "vite",
+    "dev:avp": "XR_ENV=avp vite",
+    "build": "tsc -b && vite build",
+    "build:avp": "tsc -b && XR_ENV=avp vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.app.json",
+    "repair:builder": "node scripts/patch-webspatial-builder.mjs"
+  },
+  "dependencies": {
+    "@chenglou/pretext": "^0.0.3",
+    "@webspatial/core-sdk": "^1.4.0",
+    "@webspatial/react-sdk": "^1.4.0",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.5.5",
+    "@types/react": "^18.3.3",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.1",
+    "@webspatial/builder": "^1.4.0",
+    "@webspatial/platform-visionos": "^1.4.0",
+    "typescript": "^5.9.3",
+    "vite": "^6.3.1",
+    "vite-plugin-html": "^3.2.2"
+  }
+}

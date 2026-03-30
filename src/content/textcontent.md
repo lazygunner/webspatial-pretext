@@ -1,0 +1,3 @@
+The LV x YK Speedy Bandoulière 20 handbag from the Louis Vuitton x Yayoi Kusama collaboration collection bursts with infinite polka dot creative energy. The distinctive dots are silk-screened onto Monogram Empreinte leather, echoing the signature theme of this renowned Japanese artist's work, celebrating the fusion of artistic thinking and exquisite craftsmanship. The pumpkin-shaped decoration adds Kusama's visual signature.
+
+路易威登 x 草间弥生合作系列推出 LV x YK Speedy Bandoulière 20 手袋，迸发无限波点主题的创意能量。鲜明波点经由丝印工艺呈现于 Monogram Empreinte 牛皮革之上，呼应这位知名日本艺术家作品中的一贯主题，礼赞艺术思维与精湛匠艺的结合。南瓜形状装饰再添草间弥生的视觉名片。

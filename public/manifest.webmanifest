@@ -1,0 +1,27 @@
+{
+  "name": "WebSpatial Pretext",
+  "short_name": "Pretext",
+  "description": "A text-first Vision Pro reading app scaffold built with WebSpatial and Pretext.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#efe4d2",
+  "background_color": "#efe4d2",
+  "xr_main_scene": {
+    "type": "volume",
+    "default_size": {
+      "width": 1.6,
+      "height": 1.0,
+      "depth": 0.12
+    },
+    "resizability": {
+      "minWidth": 1.2,
+      "minHeight": 0.8,
+      "maxWidth": 2.0,
+      "maxHeight": 1.2
+    },
+    "worldScaling": "automatic",
+    "worldAlignment": "automatic",
+    "baseplateVisibility": "hidden"
+  }
+}
