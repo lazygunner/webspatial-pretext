@@ -4,20 +4,77 @@ import { useElementSize } from '../../hooks/useElementSize'
 import { clamp } from '../../layout/geometry'
 import { layoutArticleAroundObstacle } from '../../layout/flowAroundObstacle'
 import { getPreparedParagraph } from '../../layout/pretextCache'
-import type { Rect } from '../../layout/types'
+import type { ArticleLayout, Rect } from '../../layout/types'
 import { MODEL_BASE_SIZE, ModelViewport } from './ModelViewport'
 
-const BODY_FONT = '400 22px Georgia'
-const BODY_LINE_HEIGHT = 34
-const PARAGRAPH_GAP = 24
-const BODY_PADDING = 24
-const OBSTACLE_PADDING_X = 22
-const OBSTACLE_PADDING_Y = 16
+const BODY_FONT = '400 24px Georgia'
+const BODY_LINE_HEIGHT = 38
+const PARAGRAPH_GAP = 28
+const BODY_PADDING = 20
+const OBSTACLE_PADDING_X = 26
+const OBSTACLE_PADDING_Y = 18
+const INITIAL_MODEL_SCALE = 1.24
+const MIN_MODEL_SCALE = 0.88
+const MAX_MODEL_SCALE = 1.84
+const MAX_PARAGRAPH_REPEATS = 3
 
 type ModelState = {
+  anchorX: number
+  anchorY: number
   centerX: number
   centerY: number
   scale: number
+}
+
+type PreparedParagraph = {
+  paragraphIndex: number
+  prepared: ReturnType<typeof getPreparedParagraph>
+}
+
+function getAxisBounds(halfSize: number, containerSize: number, inset: number) {
+  const min = halfSize + inset
+  const max = containerSize - halfSize - inset
+
+  if (min > max) {
+    const center = containerSize / 2
+    return { min: center, max: center }
+  }
+
+  return { min, max }
+}
+
+function clampModelToViewport(
+  model: ModelState,
+  width: number,
+  height: number,
+): ModelState {
+  const halfWidth = (MODEL_BASE_SIZE.width * model.scale) / 2
+  const halfHeight = (MODEL_BASE_SIZE.height * model.scale) / 2
+  const xBounds = getAxisBounds(halfWidth, width, 18)
+  const yBounds = getAxisBounds(halfHeight, height, 18)
+
+  return {
+    ...model,
+    centerX: clamp(model.centerX, xBounds.min, xBounds.max),
+    centerY: clamp(model.centerY, yBounds.min, yBounds.max),
+  }
+}
+
+function buildParagraphSequence(
+  paragraphs: PreparedParagraph[],
+  count: number,
+): PreparedParagraph[] {
+  const sequence: PreparedParagraph[] = []
+
+  for (let paragraphIndex = 0; paragraphIndex < count; paragraphIndex++) {
+    const paragraph = paragraphs[paragraphIndex % paragraphs.length]!
+    sequence.push({
+      paragraphIndex,
+      prepared: paragraph.prepared,
+    })
+  }
+
+  return sequence
 }
 
 export function ReadingSurface() {
@@ -29,13 +86,27 @@ export function ReadingSurface() {
 
   useEffect(() => {
     if (innerWidth === 0 || innerHeight === 0) return
-    setModel(current =>
-      current ?? {
-        centerX: innerWidth / 2,
-        centerY: Math.min(innerHeight * 0.42, 270),
-        scale: 1,
-      },
-    )
+    setModel(current => {
+      const clamped = clampModelToViewport(
+        current ?? {
+          anchorX: innerWidth / 2,
+          anchorY: Math.min(innerHeight * 0.46, 320),
+          centerX: innerWidth / 2,
+          centerY: Math.min(innerHeight * 0.46, 320),
+          scale: INITIAL_MODEL_SCALE,
+        },
+        innerWidth,
+        innerHeight,
+      )
+
+      return current
+        ? {
+            ...clamped,
+            anchorX: clamped.centerX,
+            anchorY: clamped.centerY,
+          }
+        : clamped
+    })
   }, [innerHeight, innerWidth])
 
   const preparedParagraphs = useMemo(
@@ -58,7 +129,12 @@ export function ReadingSurface() {
   }, [model])
 
   const layout = useMemo(() => {
-    if (!model || innerWidth === 0 || innerHeight === 0) {
+    if (
+      !model ||
+      innerWidth === 0 ||
+      innerHeight === 0 ||
+      preparedParagraphs.length === 0
+    ) {
       return { fragments: [], contentHeight: 0 }
     }
 
@@ -69,35 +145,56 @@ export function ReadingSurface() {
       height: innerHeight,
     }
 
-    return layoutArticleAroundObstacle({
-      paragraphs: preparedParagraphs,
-      bounds,
-      lineHeight: BODY_LINE_HEIGHT,
-      paragraphGap: PARAGRAPH_GAP,
-      obstacles: obstacleRect
-        ? [
-            {
-              rect: obstacleRect,
-              paddingX: OBSTACLE_PADDING_X,
-              paddingY: OBSTACLE_PADDING_Y,
-            },
-          ]
-        : [],
-    })
+    const obstacles = obstacleRect
+      ? [
+          {
+            rect: obstacleRect,
+            paddingX: OBSTACLE_PADDING_X,
+            paddingY: OBSTACLE_PADDING_Y,
+          },
+        ]
+      : []
+
+    const minimumContentHeight = Math.max(
+      BODY_LINE_HEIGHT * 5,
+      innerHeight - BODY_LINE_HEIGHT * 1.5,
+    )
+    const maxParagraphCount =
+      preparedParagraphs.length * MAX_PARAGRAPH_REPEATS
+    let paragraphCount = 0
+    let nextLayout: ArticleLayout = { fragments: [], contentHeight: 0 }
+
+    while (paragraphCount < maxParagraphCount) {
+      paragraphCount += 1
+      nextLayout = layoutArticleAroundObstacle({
+        paragraphs: buildParagraphSequence(preparedParagraphs, paragraphCount),
+        bounds,
+        lineHeight: BODY_LINE_HEIGHT,
+        paragraphGap: PARAGRAPH_GAP,
+        obstacles,
+      })
+
+      if (nextLayout.contentHeight >= minimumContentHeight) {
+        break
+      }
+    }
+
+    return nextLayout
   }, [innerHeight, innerWidth, model, obstacleRect, preparedParagraphs])
 
-  const handleDragBy = (deltaX: number, deltaY: number) => {
+  const handleDragTo = (nextCenterX: number, nextCenterY: number) => {
     setModel(current => {
       if (!current) return current
-      const minX = 120
-      const minY = 120
-      const maxX = Math.max(minX, innerWidth - 120)
-      const maxY = Math.max(minY, innerHeight - 120)
+      const clamped = clampModelToViewport(current, innerWidth, innerHeight)
+      const halfWidth = (MODEL_BASE_SIZE.width * clamped.scale) / 2
+      const halfHeight = (MODEL_BASE_SIZE.height * clamped.scale) / 2
+      const xBounds = getAxisBounds(halfWidth, innerWidth, 18)
+      const yBounds = getAxisBounds(halfHeight, innerHeight, 18)
 
       return {
-        ...current,
-        centerX: clamp(current.centerX + deltaX, minX, maxX),
-        centerY: clamp(current.centerY + deltaY, minY, maxY),
+        ...clamped,
+        centerX: clamp(nextCenterX, xBounds.min, xBounds.max),
+        centerY: clamp(nextCenterY, yBounds.min, yBounds.max),
       }
     })
   }
@@ -105,10 +202,14 @@ export function ReadingSurface() {
   const handleScaleChange = (nextScale: number) => {
     setModel(current => {
       if (!current) return current
-      return {
-        ...current,
-        scale: clamp(nextScale, 0.72, 1.6),
-      }
+      return clampModelToViewport(
+        {
+          ...current,
+          scale: clamp(nextScale, MIN_MODEL_SCALE, MAX_MODEL_SCALE),
+        },
+        innerWidth,
+        innerHeight,
+      )
     })
   }
 
@@ -145,11 +246,18 @@ export function ReadingSurface() {
         {model ? (
           <ModelViewport
             model={{
+              anchorX: model.anchorX + BODY_PADDING,
+              anchorY: model.anchorY + BODY_PADDING,
               centerX: model.centerX + BODY_PADDING,
               centerY: model.centerY + BODY_PADDING,
               scale: model.scale,
             }}
-            onDragBy={handleDragBy}
+            onDragTo={(nextCenterX, nextCenterY) =>
+              handleDragTo(
+                nextCenterX - BODY_PADDING,
+                nextCenterY - BODY_PADDING,
+              )
+            }
             onScaleChange={handleScaleChange}
           />
         ) : null}
@@ -157,7 +265,7 @@ export function ReadingSurface() {
 
       <div className="reading-surface__footer">
         <span>Drag the model to move it across the reading plane.</span>
-        <span>Pinch to scale the obstacle and force a fresh reflow.</span>
+        <span>Only the model supports pinch scaling. The page stays fixed.</span>
       </div>
     </div>
   )

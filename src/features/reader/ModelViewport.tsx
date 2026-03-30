@@ -1,7 +1,9 @@
-import { useRef, type CSSProperties } from 'react'
+import { useEffect, useRef, type CSSProperties } from 'react'
 import {
   Model,
+  type ModelRef,
   type ModelSpatialDragEvent,
+  type ModelSpatialDragEndEvent,
   type ModelSpatialDragStartEvent,
   type ModelSpatialMagnifyEvent,
   type ModelSpatialMagnifyEndEvent,
@@ -12,6 +14,8 @@ const MODEL_WIDTH = 320
 const MODEL_HEIGHT = 216
 
 type ModelState = {
+  anchorX: number
+  anchorY: number
   centerX: number
   centerY: number
   scale: number
@@ -19,28 +23,40 @@ type ModelState = {
 
 type ModelViewportProps = {
   model: ModelState
-  onDragBy: (deltaX: number, deltaY: number) => void
+  onDragTo: (nextCenterX: number, nextCenterY: number) => void
   onScaleChange: (nextScale: number) => void
 }
 
 export function ModelViewport({
   model,
-  onDragBy,
+  onDragTo,
   onScaleChange,
 }: ModelViewportProps) {
-  const lastTranslationRef = useRef({ x: 0, y: 0, z: 0 })
+  const modelRef = useRef<ModelRef | null>(null)
+  const dragOriginRef = useRef<ModelState | null>(null)
   const magnifyStartScaleRef = useRef<number | null>(null)
 
+  useEffect(() => {
+    if (!modelRef.current) return
+    modelRef.current.entityTransform = new DOMMatrix().translateSelf(
+      model.centerX - model.anchorX,
+      model.centerY - model.anchorY,
+      0,
+    )
+  }, [model.anchorX, model.anchorY, model.centerX, model.centerY])
+
   const handleDragStart = (_event: ModelSpatialDragStartEvent) => {
-    lastTranslationRef.current = { x: 0, y: 0, z: 0 }
+    dragOriginRef.current = model
   }
 
   const handleDrag = (event: ModelSpatialDragEvent) => {
+    const dragOrigin = dragOriginRef.current ?? model
     const current = event.detail.translation3D
-    const deltaX = current.x - lastTranslationRef.current.x
-    const deltaY = current.y - lastTranslationRef.current.y
-    lastTranslationRef.current = current
-    onDragBy(deltaX, deltaY)
+    onDragTo(dragOrigin.centerX + current.x, dragOrigin.centerY + current.y)
+  }
+
+  const handleDragEnd = (_event: ModelSpatialDragEndEvent) => {
+    dragOriginRef.current = null
   }
 
   const handleMagnify = (event: ModelSpatialMagnifyEvent) => {
@@ -58,19 +74,23 @@ export function ModelViewport({
     width: `${MODEL_WIDTH}px`,
     height: `${MODEL_HEIGHT}px`,
     position: 'absolute',
-    left: `${model.centerX - MODEL_WIDTH / 2}px`,
-    top: `${model.centerY - MODEL_HEIGHT / 2}px`,
+    left: `${model.anchorX - MODEL_WIDTH / 2}px`,
+    top: `${model.anchorY - MODEL_HEIGHT / 2}px`,
     transform: `scale(${model.scale})`,
     transformOrigin: 'center center',
+    touchAction: 'none',
     '--xr-back': '48px' as never,
   }
 
   return (
     <Model
+      ref={modelRef}
+      className="reader-model"
       enable-xr
       src={MODEL_SRC}
       onSpatialDragStart={handleDragStart}
       onSpatialDrag={handleDrag}
+      onSpatialDragEnd={handleDragEnd}
       onSpatialMagnify={handleMagnify}
       onSpatialMagnifyEnd={handleMagnifyEnd}
       style={style}
