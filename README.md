@@ -4,6 +4,10 @@ English | [中文](./README_zh.md)
 
 Text-first Vision Pro prototype built with [WebSpatial](https://github.com/webspatial/webspatial-sdk) for spatial behavior and [Pretext](https://github.com/chenglou/pretext) for manual line-by-line text layout.
 
+## Video
+
+- YouTube: [What if the web could be spatialized too?](https://youtu.be/QRWjRoKKuXI?si=RvC66Y7X_eyWoRwv)
+
 ## What This Repo Includes
 
 - A Vite + React + TypeScript WebSpatial app scaffold

@@ -4,6 +4,10 @@
 
 这是一个以文本阅读为主的 Vision Pro 原型项目，使用 [WebSpatial](https://github.com/webspatial/webspatial-sdk) 提供空间化能力，使用 [Pretext](https://github.com/chenglou/pretext) 负责逐行文本布局。
 
+## 视频
+
+- YouTube: [What if the web could be spatialized too?](https://youtu.be/QRWjRoKKuXI?si=RvC66Y7X_eyWoRwv)
+
 ## 仓库包含什么
 
 - 基于 Vite + React + TypeScript 的 WebSpatial 项目骨架
