@@ -6,13 +6,17 @@ import { layoutArticleAroundObstacle } from '../../layout/flowAroundObstacle'
 import { getPreparedParagraph } from '../../layout/pretextCache'
 import type { ArticleLayout, Rect } from '../../layout/types'
 import { MODEL_BASE_SIZE, ModelViewport } from './ModelViewport'
+import {
+  buildModelProjectionRects,
+  MODEL_PROJECTION_CLIP_PATH,
+} from './modelProjection'
 
 const BODY_FONT = '400 24px Georgia'
 const BODY_LINE_HEIGHT = 38
 const PARAGRAPH_GAP = 28
 const BODY_PADDING = 20
-const OBSTACLE_PADDING_X = 26
-const OBSTACLE_PADDING_Y = 18
+const OBSTACLE_PADDING_X = 12
+const OBSTACLE_PADDING_Y = 10
 const INITIAL_MODEL_SCALE = 1.24
 const MIN_MODEL_SCALE = 0.88
 const MAX_MODEL_SCALE = 1.84
@@ -101,10 +105,10 @@ export function ReadingSurface() {
 
       return current
         ? {
-            ...clamped,
-            anchorX: clamped.centerX,
-            anchorY: clamped.centerY,
-          }
+          ...clamped,
+          anchorX: clamped.centerX,
+          anchorY: clamped.centerY,
+        }
         : clamped
     })
   }, [innerHeight, innerWidth])
@@ -118,7 +122,7 @@ export function ReadingSurface() {
     [],
   )
 
-  const obstacleRect = useMemo<Rect | null>(() => {
+  const modelBounds = useMemo<Rect | null>(() => {
     if (!model) return null
     return {
       x: model.centerX - (MODEL_BASE_SIZE.width * model.scale) / 2,
@@ -127,6 +131,11 @@ export function ReadingSurface() {
       height: MODEL_BASE_SIZE.height * model.scale,
     }
   }, [model])
+
+  const obstacleRects = useMemo(
+    () => (modelBounds ? buildModelProjectionRects(modelBounds) : []),
+    [modelBounds],
+  )
 
   const layout = useMemo(() => {
     if (
@@ -145,14 +154,14 @@ export function ReadingSurface() {
       height: innerHeight,
     }
 
-    const obstacles = obstacleRect
+    const obstacles = obstacleRects.length > 0
       ? [
-          {
-            rect: obstacleRect,
-            paddingX: OBSTACLE_PADDING_X,
-            paddingY: OBSTACLE_PADDING_Y,
-          },
-        ]
+        {
+          rects: obstacleRects,
+          paddingX: OBSTACLE_PADDING_X,
+          paddingY: OBSTACLE_PADDING_Y,
+        },
+      ]
       : []
 
     const minimumContentHeight = Math.max(
@@ -180,7 +189,7 @@ export function ReadingSurface() {
     }
 
     return nextLayout
-  }, [innerHeight, innerWidth, model, obstacleRect, preparedParagraphs])
+  }, [innerHeight, innerWidth, model, obstacleRects, preparedParagraphs])
 
   const handleDragTo = (nextCenterX: number, nextCenterY: number) => {
     setModel(current => {
@@ -230,15 +239,16 @@ export function ReadingSurface() {
           </span>
         ))}
 
-        {obstacleRect ? (
+        {modelBounds ? (
           <div
             className="reading-surface__shadow"
             aria-hidden="true"
             style={{
-              left: `${obstacleRect.x + BODY_PADDING}px`,
-              top: `${obstacleRect.y + BODY_PADDING}px`,
-              width: `${obstacleRect.width}px`,
-              height: `${obstacleRect.height}px`,
+              left: `${modelBounds.x + BODY_PADDING}px`,
+              top: `${modelBounds.y + BODY_PADDING}px`,
+              width: `${modelBounds.width}px`,
+              height: `${modelBounds.height}px`,
+              clipPath: MODEL_PROJECTION_CLIP_PATH,
             }}
           />
         ) : null}
@@ -261,11 +271,6 @@ export function ReadingSurface() {
             onScaleChange={handleScaleChange}
           />
         ) : null}
-      </div>
-
-      <div className="reading-surface__footer">
-        <span>Drag the model to move it across the reading plane.</span>
-        <span>Only the model supports pinch scaling. The page stays fixed.</span>
       </div>
     </div>
   )

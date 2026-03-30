@@ -3,6 +3,6 @@ export const XR_MAIN_SCENE = {
   defaultSize: {
     width: 1.6,
     height: 1.0,
-    depth: 0.12,
+    depth: 0.22,
   },
 } as const

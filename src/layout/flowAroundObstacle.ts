@@ -50,7 +50,7 @@ export function layoutArticleAroundObstacle({
       for (let obstacleIndex = 0; obstacleIndex < obstacles.length; obstacleIndex++) {
         const obstacle = obstacles[obstacleIndex]!
         const intervals = getRectIntervalsForBand(
-          [obstacle.rect],
+          obstacle.rects,
           bandTop,
           bandBottom,
           obstacle.paddingX,

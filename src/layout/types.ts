@@ -16,7 +16,7 @@ export type Interval = {
 }
 
 export type Obstacle = {
-  rect: Rect
+  rects: Rect[]
   paddingX: number
   paddingY: number
 }

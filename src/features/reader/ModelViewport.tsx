@@ -12,6 +12,14 @@ import {
 const MODEL_SRC = 'models/Speedy.usdz'
 const MODEL_WIDTH = 320
 const MODEL_HEIGHT = 216
+const MODEL_DEPTH = 120
+const MODEL_Z_RECESS_REFERENCE_SCALE = 1.24
+
+function getModelScaleRecessZ(scale: number) {
+  const extraDepth =
+    MODEL_DEPTH * Math.max(0, scale - MODEL_Z_RECESS_REFERENCE_SCALE)
+  return -(extraDepth / 2)
+}
 
 type ModelState = {
   anchorX: number
@@ -38,12 +46,17 @@ export function ModelViewport({
 
   useEffect(() => {
     if (!modelRef.current) return
-    modelRef.current.entityTransform = new DOMMatrix().translateSelf(
-      model.centerX - model.anchorX,
-      model.centerY - model.anchorY,
-      0,
-    )
-  }, [model.anchorX, model.anchorY, model.centerX, model.centerY])
+    const recessZ = getModelScaleRecessZ(model.scale)
+    modelRef.current.entityTransform = new DOMMatrix()
+      .translateSelf(
+        model.centerX - model.anchorX,
+        model.centerY - model.anchorY,
+        recessZ,
+      )
+      // Keep magnify as a true 3D model scale so Z grows with X/Y, then
+      // retreat the model by half of the added thickness to protect the front.
+      .scaleSelf(model.scale, model.scale, model.scale)
+  }, [model.anchorX, model.anchorY, model.centerX, model.centerY, model.scale])
 
   const handleDragStart = (_event: ModelSpatialDragStartEvent) => {
     dragOriginRef.current = model
@@ -76,9 +89,8 @@ export function ModelViewport({
     position: 'absolute',
     left: `${model.anchorX - MODEL_WIDTH / 2}px`,
     top: `${model.anchorY - MODEL_HEIGHT / 2}px`,
-    transform: `scale(${model.scale})`,
-    transformOrigin: 'center center',
     touchAction: 'none',
+    '--xr-depth': `${MODEL_DEPTH * model.scale}px` as never,
     '--xr-back': '48px' as never,
   }
 
@@ -101,4 +113,5 @@ export function ModelViewport({
 export const MODEL_BASE_SIZE = {
   width: MODEL_WIDTH,
   height: MODEL_HEIGHT,
+  depth: MODEL_DEPTH,
 } as const
