@@ -1,52 +1,63 @@
 # Architecture
 
+English | [中文](./ARCHITECTURE_zh.md)
+
 ## Core Decision
 
-The app uses a WebSpatial volume scene with a text-first HTML reading surface.
+The app uses a WebSpatial `volume` scene, but the reading experience is still centered on a text-first HTML surface.
 The 3D model stays attached to the reading plane instead of moving freely in a full Reality scene.
 
 ## Why
 
-This keeps the first implementation aligned with the product requirements:
+This keeps the first implementation aligned with the product goal:
 
-- the app is mostly text
-- the model behaves like a `Model3D` object pinned to the reading page
-- text reflow is the main feature
+- The experience is still primarily about reading
+- The model behaves more like a `Model3D` object pinned to the page
+- Text reflow is the primary interaction feature
 
 ## Rendering Layers
 
 1. `ReaderPage`
-   - page shell and chrome
+   - Page shell and title area
 2. `ReadingSurface`
-   - measures the content region
-   - owns model position and scale state
-   - computes text layout around the model obstacle
+   - Measures the body region
+   - Owns model position and scale state
+   - Computes text layout around the model obstacle
 3. `ModelViewport`
-   - renders the WebSpatial `<Model>`
-   - translates spatial gesture events into `entityTransform`-driven drag and local magnify updates
+   - Renders the WebSpatial `<Model>`
+   - Translates spatial gestures into `entityTransform`-driven drag, rotate, and scale updates
 4. `layout/*`
    - Pretext caching
-   - obstacle geometry
-   - line flow around the obstacle
+   - Obstacle geometry
+   - Text flow logic around the obstacle
+
+## WebSpatial Integration
+
+The WebSpatial integration follows the recommended official path:
+
+- Uses `@webspatial/vite-plugin` on the Vite side
+- Uses `jsxImportSource: "@webspatial/react-sdk"` in the TS compiler configuration
+- Switches root spatial styling at runtime based on `window.XR_ENV`
+
+That means the project is not hardcoding a separate spatial-only site and is not bypassing the official React SDK with a custom runtime layer.
 
 ## Gesture Integration Notes
 
-Only the `<Model>` is spatialized with `enable-xr`.
-The reading surface, article container, and window stay as regular DOM layout and do not participate in spatial drag or magnify handling.
+Only the `<Model>` itself uses `enable-xr`.
+The reading surface, article container, and outer window remain regular DOM layout and do not participate in spatial drag or magnify handling.
 
-The model uses two positions:
+The model state keeps two positions:
 
-- a fixed host anchor for the `<Model>` element itself
-- a logical center that drives obstacle layout, shadow placement, and text reflow
+- A fixed host anchor for the `<Model>` element itself
+- A logical center used by the shadow, obstacle projection, and text reflow
 
-During drag, the app updates `ModelRef.entityTransform` instead of mutating the host element's `left` or `top`.
+During drag, the code updates `ModelRef.entityTransform` instead of mutating the host element's `left` / `top`.
 This is intentional.
 
-The official WebSpatial gesture design notes explain that gesture coordinates are captured from the layout-positioned element and that the layout-to-scene proxy transform is tracked separately from visual transforms.
-In practice, changing the host layout box during an active drag can fight the gesture coordinate system and show up as bounce or jitter on visionOS.
+The official WebSpatial visionOS gesture design notes explain that gesture coordinates are captured from the layout-positioned element, while the layout-to-scene proxy transform is tracked separately from visual transforms. In practice, changing the host layout box during an active drag tends to fight that coordinate system and shows up as bounce or jitter on visionOS.
 
 Page-level pinch zoom is disabled.
-Only the model responds to magnify gestures, so the article surface stays visually fixed while the model scales and forces a reflow.
+Only the model responds to magnify, so the article surface stays visually stable while the model scales and triggers a reflow.
 
 Official references:
 
@@ -54,14 +65,15 @@ Official references:
 - [visionOS transform and gesture design](https://github.com/webspatial/webspatial-sdk/blob/main/docs/visionos-transform-and-gesture-design.md)
 - [official `model-test` example](https://github.com/webspatial/webspatial-sdk/blob/main/apps/test-server/src/pages/model-test/index.tsx)
 
-## Layout Strategy
+## Pretext Layout Strategy
 
-The body copy is rendered as absolute-positioned line fragments.
-Each line band computes available slots after subtracting the current obstacle.
-The engine then uses `layoutNextLine(...)` from Pretext to fill those slots.
+The body text is ultimately rendered as absolutely positioned line fragments.
+Each line band subtracts the horizontal intervals occupied by the current obstacle, then passes the remaining slots to Pretext via `layoutNextLine(...)`.
 
-## Known Constraints
+This matches the official Pretext pattern: `prepareWithSegments(...)` once, then `layoutNextLine(...)` on the hot path for variable-width line layout.
 
-- manual text rendering means default browser paragraph flow is not used
-- text selection and copy are intentionally out of scope in this scaffold
-- obstacle geometry follows a hand-authored front projection profile, not yet a runtime mesh-derived silhouette
+## Current Constraints
+
+- Manual line rendering means the default browser paragraph flow is not used
+- Text selection and copy are intentionally out of scope for this scaffold
+- The obstacle silhouette currently comes from a hand-authored front projection profile, not a runtime mesh-derived contour

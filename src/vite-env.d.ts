@@ -1,6 +1,9 @@
+/// <reference types="@webspatial/vite-plugin" />
 /// <reference types="vite/client" />
 
-declare const __XR_ENV_BASE__: string
+interface Window {
+  XR_ENV?: string
+}
 
 declare module '*.md?raw' {
   const content: string

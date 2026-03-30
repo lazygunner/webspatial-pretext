@@ -1,37 +1,51 @@
 # WebSpatial Pretext
 
-Text-first Vision Pro reading app scaffold built with [WebSpatial](https://github.com/webspatial/webspatial-sdk) and [Pretext](https://github.com/chenglou/pretext).
+English | [中文](./README_zh.md)
+
+Text-first Vision Pro prototype built with [WebSpatial](https://github.com/webspatial/webspatial-sdk) for spatial behavior and [Pretext](https://github.com/chenglou/pretext) for manual line-by-line text layout.
 
 ## What This Repo Includes
 
-- A Vite + React + TypeScript app scaffolded for WebSpatial.
-- A `volume` scene manifest for Vision Pro packaging.
-- A text layout pipeline powered by `@chenglou/pretext`.
-- A `Model`-driven interaction layer for drag and scale.
-- A reading surface that reflows text around a movable 3D obstacle.
+- A Vite + React + TypeScript WebSpatial app scaffold
+- A `volume` scene manifest for Vision Pro packaging
+- A text layout pipeline powered by `@chenglou/pretext`
+- A WebSpatial `<Model>` interaction layer for drag, rotate, and scale
+- A reading surface that reflows body text around a movable 3D obstacle
 
 ## Current Scope
 
-The scaffold is intentionally narrow:
+This scaffold intentionally stays narrow and only covers the minimum end-to-end path:
 
-- One reading surface.
-- One central USDZ model.
-- Drag moves the model across the reading plane.
-- Magnify changes model scale.
-- The article body reflows around a simplified rectangular obstacle.
+- One reading page
+- One centered USDZ model
+- Spatial drag, rotate, and magnify on the model
+- Live text reflow around the model projection
 
-It does not yet include:
+Not included yet:
 
-- content management
-- multi-scene navigation
-- accessibility tuning for manual text line rendering
-- production assets and branding
+- Content management
+- Multi-scene navigation
+- Full accessibility tuning for manual line rendering
+- Final assets, branding, and publishing materials
+
+## Implementation Principles
+
+The project follows the official practices for both stacks:
+
+- WebSpatial
+  - Uses the recommended `@webspatial/vite-plugin`
+  - Uses `jsxImportSource: "@webspatial/react-sdk"` in `tsconfig.app.json`
+  - Drives 3D interaction through `<Model>` and `ModelRef.entityTransform` instead of faking spatial motion with plain DOM positioning
+- Pretext
+  - Uses `prepareWithSegments(...)` for one-time preprocessing
+  - Uses `layoutNextLine(...)` for variable-width line flow
+  - Caches prepared paragraphs so reflow stays on the pure-compute hot path
 
 ## Requirements
 
 - Node.js 20+
 - npm 10+
-- Xcode + visionOS Simulator for packaged Vision Pro runs
+- Xcode and visionOS Simulator for packaged runs
 
 ## Install
 
@@ -41,13 +55,13 @@ npm install
 
 ## Development
 
-Desktop web preview:
+Desktop preview:
 
 ```bash
 npm run dev
 ```
 
-WebSpatial AVP-targeted dev server:
+AVP-targeted dev server:
 
 ```bash
 npm run dev:avp
@@ -55,19 +69,19 @@ npm run dev:avp
 
 ## Build
 
-Standard build:
+Standard web build:
 
 ```bash
 npm run build
 ```
 
-AVP-targeted build:
+AVP build:
 
 ```bash
 npm run build:avp
 ```
 
-## Verification Status
+## Verification
 
 Verified locally in this workspace:
 
@@ -87,7 +101,7 @@ Verified locally in this workspace:
 npx webspatial-builder run --base=<XR_DEV_SERVER>
 ```
 
-If the builder is already installed through this project's dependencies, the package is patched automatically on `npm install` to work around a current install-path issue in `@webspatial/builder`.
+The current dependency set still keeps an automatic patch for `@webspatial/builder@1.4.0` to handle its simulator install-path and local bundle scope issues. That patch is part of the packaging chain only and does not change the app's WebSpatial / Pretext architecture.
 
 ## Run on Vision Pro Device
 
@@ -95,21 +109,21 @@ Do not use `localhost` or `127.0.0.1` as the packaged app base URL on a physical
 
 Why:
 
-- on-device, `127.0.0.1` points back to the Vision Pro itself, not your Mac
-- the app shell then fails its first page load with `NSURLErrorDomain -1004` (`cannotConnectToHost`)
+- On device, `127.0.0.1` points back to the Vision Pro itself, not your Mac
+- The first page load then fails with `NSURLErrorDomain -1004` (`cannotConnectToHost`)
 
-Use one of these flows instead:
+Recommended flows:
 
-1. Bundle the built site into the app for device install or distribution:
+1. Bundle the built site into the app:
 
 ```bash
 npm run build:avp
 npx webspatial-builder build --base=. --teamId=<TEAM_ID> --bundle-id=<BUNDLE_ID> --version=<VERSION>
 ```
 
-With `--base=.`, the builder rewrites `start_url: "/"` to the bundled `static-web/index.html` path instead of an external dev server URL.
+With `--base=.`, the builder rewrites `start_url: "/"` to the bundled `static-web/index.html` path so the app does not depend on an external dev server at runtime.
 
-2. If you intentionally want a network-backed app shell, regenerate it so the resolved `rootURL` points to a reachable LAN or HTTPS host, not `127.0.0.1` or `localhost`.
+2. If you intentionally want a network-backed shell, make sure the final `rootURL` points to a reachable LAN or HTTPS host instead of `127.0.0.1` or `localhost`.
 
 If you only want an Xcode-openable project without configuring signing in the CLI, run:
 
@@ -136,28 +150,26 @@ docs/
 
 ## Content and Model Assets
 
-The current scaffold reads body copy from [`src/content/textcontent.md`](./src/content/textcontent.md) and renders the 3D model from `public/models/Speedy.usdz`.
+The current body copy is loaded from [`src/content/textcontent.md`](./src/content/textcontent.md), and the 3D model is loaded from `public/models/Speedy.usdz`.
 
 If you replace either asset later:
 
-- update the markdown source under `src/content/`
-- update `MODEL_SRC` in [`src/features/reader/ModelViewport.tsx`](./src/features/reader/ModelViewport.tsx) when the model filename changes
+- Update the markdown source under `src/content/`
+- Update `MODEL_SRC` in [`src/features/reader/ModelViewport.tsx`](./src/features/reader/ModelViewport.tsx) if the model filename changes
 
-## Architecture Notes
-
-See:
+## Docs
 
 - [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)
+- [docs/ARCHITECTURE_zh.md](./docs/ARCHITECTURE_zh.md)
 - [docs/SETUP.md](./docs/SETUP.md)
-- [docs/ROADMAP.md](./docs/ROADMAP.md)
-- [docs/BLANK_SIMULATOR_APP_POSTMORTEM.md](./docs/BLANK_SIMULATOR_APP_POSTMORTEM.md)
+- [docs/SETUP_zh.md](./docs/SETUP_zh.md)
 - [CHANGELOG.md](./CHANGELOG.md)
 
-## Publishing Checklist
+## Before Pushing to GitHub
 
-Before pushing this repo publicly, update:
+Before publishing the repo, update:
 
 - `package.json` repository URL
-- license copyright line
-- app branding and metadata
-- app icons and final model assets
+- License copyright line
+- App name, description, and branding
+- App icons and final model assets

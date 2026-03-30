@@ -1,5 +1,7 @@
 # Setup
 
+English | [中文](./SETUP_zh.md)
+
 ## Verified Commands
 
 The following commands were executed successfully in this workspace on 2026-03-30:
@@ -16,7 +18,7 @@ npx webspatial-builder run
 
 - Node.js 20+
 - npm 10+
-- Xcode + visionOS Simulator if you want to run the packaged app shell
+- Xcode and the visionOS Simulator if you want to run the packaged Vision Pro app shell
 
 ## Install
 
@@ -32,29 +34,54 @@ Desktop web target:
 npm run dev
 ```
 
-AVP-targeted web build target:
+AVP / Vision Pro target:
 
 ```bash
 npm run dev:avp
 ```
 
+## Current Official Integration Path
+
+The project currently uses the following WebSpatial integration path:
+
+- Runtime dependencies:
+  - `@webspatial/react-sdk`
+  - `@webspatial/core-sdk`
+  - `@google/model-viewer`
+  - `three`
+- Build-time dependencies:
+  - `@webspatial/builder`
+  - `@webspatial/platform-visionos`
+  - `@webspatial/vite-plugin`
+- TS / JSX configuration:
+  - `jsx: "react-jsx"`
+  - `jsxImportSource: "@webspatial/react-sdk"`
+
+That means the project is now on the officially recommended Vite integration path rather than a hand-maintained HTML template injection route.
+
 ## Packaging for visionOS Simulator
 
-1. Start the AVP dev server with `npm run dev:avp`.
-2. Copy the AVP base URL printed by Vite.
+1. Start the AVP dev server:
+
+```bash
+npm run dev:avp
+```
+
+2. Copy the AVP URL printed by Vite.
+
 3. Run:
 
 ```bash
 npx webspatial-builder run --base=<XR_DEV_SERVER>
 ```
 
-This simulator flow can use `http://localhost:5175/...` or `http://127.0.0.1:5175/...` because the app shell and the dev server are both running on the same Mac.
+This simulator flow can use `http://localhost:5175/...` or `http://127.0.0.1:5175/...` because both the app shell and the dev server run on the same Mac.
 
 ## Packaging for Vision Pro Device
 
 Do not reuse the simulator loopback URL on a real device.
 
-If the startup log shows a line like:
+If the startup log shows:
 
 ```text
 WebSpatial App Started -------- rootURL: http://127.0.0.1:5175/
@@ -62,7 +89,7 @@ WebSpatial App Started -------- rootURL: http://127.0.0.1:5175/
 
 the packaged app will try to connect back to the Vision Pro itself and the first load will fail with `NSURLErrorDomain -1004`.
 
-Use one of these options instead:
+Recommended options:
 
 ### Option A: Bundle the site into the app
 
@@ -80,58 +107,46 @@ npx webspatial-builder build --base=. --teamId=<TEAM_ID> --bundle-id=<BUNDLE_ID>
 
 For this project, `--base=.` rewrites the manifest `start_url` from `/` to `static-web/index.html`, which avoids any runtime dependency on a dev server.
 
-If you do not want to provide `teamId` on the CLI and only need an Xcode-openable project, run:
+If you do not want to pass `teamId` on the CLI and only need an Xcode-openable project, run:
 
 ```bash
 npm run prepare:xcode
 ```
 
-That command builds the AVP web assets, generates the Vision Pro shell project, and copies an unsigned project to `build/visionos-xcode/`.
+That command builds the AVP assets, generates the Vision Pro shell project, and copies an unsigned project to `build/visionos-xcode/`.
 
 ### Option B: Use a reachable network host
 
-If you intentionally want the packaged app shell to load from the network, regenerate it so the resolved `rootURL` points to a reachable LAN or HTTPS host instead of `127.0.0.1` or `localhost`.
-
-The app's `Info.plist` already allows non-HTTPS loads, but loopback still fails on-device because it resolves to the Vision Pro itself.
+If you intentionally want the packaged app shell to load from the network, regenerate it so the final `rootURL` points to a reachable LAN or HTTPS host instead of `127.0.0.1` / `localhost`.
 
 ## Builder Patch Note
 
-This project applies an automatic postinstall patch to `@webspatial/builder`.
+The project still keeps an automatic patch for `@webspatial/builder@1.4.0`.
 
 Why:
 
-- the published builder currently looks for the simulator app bundle under:
+- The published package looks for the simulator app bundle under:
   - `node_modules/.webspatial-builder-temp/platform-visionos/test/Build/Products/...`
-- in this workspace, the actual `.app` was produced under:
+- But in this workspace the actual app is produced under:
   - `node_modules/.webspatial-builder-temp/platform-visionos/project/Build/Products/...`
 
-The patch adds a fallback from the `test` path to the `project` path.
+The patch does two things:
+
+- Adds a fallback from the `test` path to the `project` path for simulator install
+- Fixes local bundle scope handling when `scope` is `/` or `./`
 
 Relevant files:
 
 - `scripts/patch-webspatial-builder.mjs`
 - `package.json` `postinstall`
 
-You can rerun the patch manually with:
+If needed, rerun it manually:
 
 ```bash
 npm run repair:builder
 ```
 
-## Dependency Note
-
-The public quick-start docs mention `@webspatial/vite-plugin`, but `@webspatial/vite-plugin@^1.4.0` was not resolvable from npm during setup in this workspace.
-
-This scaffold therefore uses a simpler integration path:
-
-- `@vitejs/plugin-react`
-- `vite-plugin-html`
-- `jsxImportSource: "@webspatial/react-sdk"`
-- XR-aware HTML class injection in `index.html`
-- Vite `resolve.dedupe` for `react` and `react-dom`
-- relative build asset paths for packaged bundle loading
-
-If WebSpatial later publishes a stable Vite plugin version, it can be added back without changing the app structure.
+This is a packaging-chain compatibility patch for a published builder issue, not an application runtime workaround.
 
 ## Local WebSpatial SDK Workspace Note
 
@@ -139,7 +154,7 @@ If you also want to run the local `webspatial-sdk` repository in this workspace,
 
 Reason:
 
-- the root workspace declares `preinstall: npx only-allow pnpm`
+- The SDK root workspace declares `preinstall: npx only-allow pnpm`
 - `apps/test-server` depends on workspace-managed packages such as `esbuild`
 
 Verified flow for the local SDK workspace:
@@ -152,15 +167,11 @@ npm run dev
 
 ## Frontend Packaging Notes
 
-Two frontend details were necessary to avoid blank content in the packaged app:
+Two frontend constraints are still required to avoid a blank packaged app:
 
-1. build output must use relative URLs like `./assets/...`, not `/assets/...`
+1. Build output must use relative asset paths like `./assets/...`, not `/assets/...`
 2. Vite must dedupe `react` and `react-dom` to avoid `Invalid hook call` from `@webspatial/react-sdk`
 
 Relevant file:
 
 - `vite.config.ts`
-
-Related issue writeup:
-
-- `docs/BLANK_SIMULATOR_APP_POSTMORTEM.md`

@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import { createHtmlPlugin } from 'vite-plugin-html'
+import WebSpatial from '@webspatial/vite-plugin'
 
 export default defineConfig(({ command }) => ({
   // Packaged WebSpatial apps load `static-web/index.html` from the app bundle,
@@ -14,12 +14,11 @@ export default defineConfig(({ command }) => ({
   },
   plugins: [
     react(),
-    createHtmlPlugin({
-      inject: {
-        data: {
-          XR_ENV: process.env.XR_ENV ?? '',
-        },
-      },
+    WebSpatial({
+      mode: process.env.XR_ENV === 'avp' ? 'avp' : undefined,
+      // Keep the AVP build in `dist/` so WebSpatial Builder can package the
+      // site without extra project-path indirection.
+      outputDir: '',
     }),
   ],
   server: {
